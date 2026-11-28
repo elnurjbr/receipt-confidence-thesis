@@ -1,0 +1,25 @@
+,seen,wrong,p_error,enough examples
+support | passed,201.0,1.0,0.0074,True
+warning | passed,186.0,25.0,0.1364,True
+confirmed | confirmed | passed,175.0,0.0,0.005,True
+unavailable | unavailable | passed,68.0,2.0,0.0362,True
+no_information | passed,68.0,2.0,0.0362,True
+conflicting | not_found | passed,66.0,4.0,0.0672,True
+confirmed | not_found | passed,54.0,18.0,0.3364,True
+support | failed,38.0,2.0,0.0641,True
+confirmed | confirmed | failed,35.0,1.0,0.0417,True
+warning | failed,33.0,8.0,0.25,True
+unavailable | not_found | passed,25.0,0.0,0.0192,True
+unavailable | confirmed | passed,25.0,1.0,0.0577,True
+no_information | failed,21.0,6.0,0.2955,True
+conflicting | unavailable | passed,21.0,3.0,0.1591,True
+unavailable | unavailable | failed,21.0,6.0,0.2955,True
+conflicting | confirmed | passed,20.0,0.0,0.0238,True
+conflicting | not_found | failed,10.0,3.0,0.3182,True
+unavailable | not_found | failed,8.0,2.0,0.2778,False
+confirmed | not_found | failed,6.0,0.0,0.0714,False
+conflicting | confirmed | failed,5.0,1.0,0.25,False
+conflicting | unavailable | failed,4.0,2.0,0.5,False
+unavailable | confirmed | failed,2.0,1.0,0.5,False
+confirmed | unavailable | failed,1.0,0.0,0.25,False
+confirmed | unavailable | passed,1.0,0.0,0.25,False

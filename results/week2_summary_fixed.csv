@@ -1,0 +1,6 @@
+,receipts,approved (STP),STP_rate,silent_errors,silent_error_rate,approval_error_rate,unnecessary_reviews (correct sent to human),caught_errors (wrong sent to human),API_calls,processing_s_per_receipt,API_cost_EUR,assumed_review_cost_EUR,assumed_error_cost_EUR,total_estimated_cost_EUR
+S0,100.0,100.0,1.0,23.0,0.23,0.23,0.0,0.0,200.0,15.3,0.1202,0.0,460.0,460.12
+S1,100.0,84.0,0.84,15.0,0.15,0.179,8.0,8.0,200.0,15.3,0.1202,6.4,300.0,306.52
+S2,100.0,12.0,0.12,1.0,0.01,0.083,66.0,22.0,200.0,15.3,0.1202,35.2,20.0,55.32
+S3,100.0,12.0,0.12,1.0,0.01,0.083,67.0,21.0,288.0,15.3,0.2036,35.2,20.0,55.4
+S4,100.0,13.0,0.13,1.0,0.01,0.077,64.0,23.0,265.0,16.79,0.1732,34.8,20.0,54.97
