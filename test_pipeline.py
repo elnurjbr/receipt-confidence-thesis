@@ -1,5 +1,5 @@
 import json
-from receipt_pipeline import *
+from s4 import *   # s4 also brings in rules, reading and decisions
 
 def rec(items, subtotal=None, tax=None, total=None, service=None, discount=None):
     return coerce_record({"line_items":[{"name":n,"quantity":q,"price":p} for n,q,p in items],
@@ -59,7 +59,9 @@ print("Example B:", {S:outB[S]["decision"] for S in outB})
 assert outB["S3"]["decision"]=="review" and outB["S1"]["decision"]=="review" and outB["S0"]["decision"]=="approve"
 # summary table with evaluator
 gtA = rec([("Nasi goreng",1,35000),("Es teh",1,25000)],60000,6000,66000); gtB = rec([("Nasi",1,35000),("Es teh",1,25000)],60000,6000,66000)
-print(json.dumps(summarize([outA,outB],[gtA,gtB],{"initial":0.0004,"reread":0.0002}),indent=1))
+table_rows = summarize_v2([outA, outB], [gtA, gtB], [{"calls": []}, {"calls": []}], strategies=["S0", "S1", "S2", "S3"])
+print(json.dumps(table_rows, indent=1))
+assert table_rows["S0"]["approved (STP)"] == 2   # S0 approves everything
 # guardrails on re-extraction (found in development run 1)
 orig = rec([("Baso tahu",1,43181),("Es jeruk",1,13000)],56181,5618,61799)
 new, rej = apply_reread(orig, {"values":{"line_items":[{"name":None,"quantity":1,"price":None}],"total":None}}, ["line_items","total"])
@@ -67,4 +69,55 @@ assert new["line_items"]==orig["line_items"] and new["total"]==61799 and len(rej
 logG = {"receipt_id":"G","ocr_numbers":[], "image_rec": orig, "text_rec": empty_record()}
 outG = route_all(logG, FakeLLM({"values":{"total":"62,000"},"quotes":{}}))
 assert outG["S3"]["final"]["total"]==61799 and any("G2" in r for r in outG["S3"]["reextraction"]["guardrail_rejections"])  # G2
+
+# ---- S4: evidence states and calibration
+assert cross_state(61799, None) == "unavailable"
+assert cross_state(5000, 5000) == "confirmed"
+assert cross_state(5000, 5800) == "conflicting"
+assert evidence_state(5000, {5000, 5800}, usable=True) == "confirmed"
+assert evidence_state(45000, {1200, 3400}, usable=True) == "not_found"
+assert evidence_state(61799, {1, 2, 4, 7}, usable=False) == "unavailable"
+
+# train_6-like receipt: OCR garbage, Gemini correct, math passes
+t6 = rec([("Baso tahu",1,43181),("Es jeruk",1,13000)],56181,5618,61799)
+log6 = {"receipt_id":"t6","image_rec":t6,"text_rec":empty_record(),"ocr_numbers":[1,2,4,7],"ocr_conf":25.0}
+assert ocr_is_usable(log6, t6, threshold=60) is False
+st6 = field_states(t6, empty_record(), {1,2,4,7}, validate(t6), usable=False)
+assert st6["total"] == {"value":61799,"cross":"unavailable","evidence":"unavailable","rule":"passed"}
+# a usable OCR that found one of Gemini's numbers
+assert ocr_is_usable({"ocr_numbers":[5000],"ocr_conf":10.0}, rec([("Water",1,5000)],5000,None,5000), 60) is True
+
+# calibration: 30 examples of the train_6 combination, never wrong -> low chance of error
+examples = [(st6["total"], True)] * 30
+table = build_table(examples)
+p, key = lookup_p_error(table, st6["total"])
+assert key == "unavailable | unavailable | passed" and p < 0.02
+# a combination that was never seen falls back to a coarser group, or to p_unknown
+p_rare, key_rare = lookup_p_error(table, {"cross":"conflicting","evidence":"not_found","rule":"passed"})
+assert p_rare == S4_SETTINGS["p_unknown"] and key_rare == "not enough examples"
+
+# S4 with a well-supported table approves the train_6-like receipt; S2 does not
+many = [(s, True) for s in st6.values()] * 60
+table6 = build_table(many)
+out = route_all_s0_s4(log6, table6, threshold=60, llm=None)
+assert out["S2"]["decision"] == "review" and out["S4"]["decision"] == "approve"
+# the hard wall stays: a failed rule is never approved by S4
+bad = rec([("Baso tahu",1,43181),("Es jeruk",1,13000)],56181,5618,70000)
+logb = {"receipt_id":"tb","image_rec":bad,"text_rec":empty_record(),"ocr_numbers":[],"ocr_conf":20.0}
+assert route_s4(logb, table6, 60)["decision"] == "review"
+
+# ---- amounts with cents (any currency) and free items
+assert normalize_amount("399.000,00") == 399000      # CORD answer with ',00'
+assert normalize_amount("Rp 61.799") == 61799        # rupiah thousands
+assert normalize_amount("3,50") == 3.5               # euro cents
+assert normalize_amount("12,500.75") == 12500.75     # US style
+euro = rec([("Coffee",1,"1.10"),("Cake",1,"2.20")], "3.30", None, "3.30")
+assert validate(euro)["R2_items_eq_subtotal"]["status"] == "passed"   # 1.10 + 2.20 = 3.30 with rounding
+bag_receipt = rec([("Baso",1,23000),("Plastic bag",1,0)], 23000, None, 23000)
+gt_no_bag = rec([("Baso",1,23000)], 23000, None, 23000)
+assert evaluate(bag_receipt, gt_no_bag)["correct"] is True                # a free item is not an error
+# item names that come as a list do not crash the evaluator
+list_name = coerce_record({"line_items": [{"name": ["Nasi", "Goreng"], "quantity": 1, "price": 25000}], "total": 25000})
+assert list_name["line_items"][0]["name"] == "Nasi Goreng"
+assert evaluate(list_name, list_name)["correct"] is True
 print("ALL TESTS PASSED")
